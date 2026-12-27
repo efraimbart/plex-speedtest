@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Narc (2002) 4K direct file speed</title>
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #0b0c0e;
+        --panel: #15171b;
+        --panel-2: #1b1e24;
+        --line: #2a2e36;
+        --text: #f2f3f5;
+        --muted: #a7adb8;
+        --faint: #767e8c;
+        --accent: #f5b83d;
+        --accent-ink: #1a1405;
+        --good: #4cc38a;
+        --bad: #f26d6d;
+        --radius: 14px;
+      }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main { max-width: 640px; margin: 0 auto; padding: 28px 18px 48px; }
+      h1 { font-size: 28px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.01em; }
+      .lede { color: var(--muted); margin: 0 0 20px; }
+      .lede strong { color: var(--text); font-weight: 600; }
+
+      .need {
+        display: flex; align-items: baseline; gap: 14px;
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: 16px 18px; margin-bottom: 20px;
+      }
+      .need .num { font-size: 34px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .need .num small { font-size: 15px; font-weight: 600; }
+      .need p { margin: 0; color: var(--muted); font-size: 14px; }
+
+      button {
+        font: inherit; font-weight: 600; border: 0; border-radius: 12px;
+        min-height: 52px; padding: 12px 20px; cursor: pointer; width: 100%;
+      }
+      button:disabled { opacity: 0.45; cursor: default; }
+      .primary { background: var(--accent); color: var(--accent-ink); font-size: 17px; }
+      .ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+      .data-note { color: var(--faint); font-size: 13px; text-align: center; margin: 10px 0 0; }
+
+      .panel {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: 18px; margin-top: 20px;
+      }
+      .panel h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
+      .panel p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+      [hidden] { display: none !important; }
+
+      .fallback { color: var(--faint); font-size: 13px; text-align: center; margin: 0 0 14px; }
+      .fallback .code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: var(--muted); overflow-wrap: anywhere;
+      }
+      .fallback a { color: var(--muted); }
+      .link-btn {
+        display: flex; align-items: center; justify-content: center;
+        min-height: 52px; border-radius: 12px; margin: 12px 0;
+        background: var(--panel-2); border: 1px solid var(--line);
+        color: var(--accent); font-weight: 600; text-decoration: none; font-size: 17px;
+      }
+      .status { color: var(--muted); font-size: 14px; text-align: center; margin: 0 0 14px; min-height: 21px; }
+      .status .dot {
+        display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+        background: var(--accent); margin-right: 8px; vertical-align: 1px;
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+      @keyframes pulse { 50% { opacity: 0.25; } }
+      @media (prefers-reduced-motion: reduce) { .status .dot { animation: none; } }
+
+      .file-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0; }
+      .file-grid dt { color: var(--faint); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+      .file-grid dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+      .rows { display: grid; gap: 12px; margin-top: 20px; }
+      .row {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: var(--radius); padding: 16px 18px;
+      }
+      .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+      .row-head .where { font-weight: 600; }
+      .row-head .where span { color: var(--faint); font-weight: 400; font-size: 13px; }
+      .mbps { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .mbps small { font-size: 13px; color: var(--muted); font-weight: 600; }
+      .bar { height: 6px; border-radius: 3px; background: var(--panel-2); margin: 12px 0 10px; overflow: hidden; }
+      .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width 0.2s linear; }
+      .row.done .bar i { background: var(--good); }
+      .row.failed .bar i { background: var(--bad); }
+      .row-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+      .row-meta b { color: var(--text); font-weight: 600; }
+      .chip {
+        font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+        border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
+      }
+      .chip.pass { color: var(--good); border-color: var(--good); }
+      .chip.fail { color: var(--bad); border-color: var(--bad); }
+      .row-error { color: var(--bad); font-size: 13px; margin: 10px 0 0; overflow-wrap: anywhere; }
+
+      .verdict { margin-top: 20px; border-radius: var(--radius); padding: 18px; border: 1px solid var(--line); background: var(--panel); }
+      .verdict h2 { margin: 0 0 6px; font-size: 19px; }
+      .verdict p { margin: 0; color: var(--muted); font-size: 14px; }
+      .verdict.good h2 { color: var(--good); }
+      .verdict.bad h2 { color: var(--bad); }
+
+      .error-box {
+        margin-top: 20px; border: 1px solid var(--bad); border-radius: var(--radius);
+        padding: 16px 18px; color: #f3c1c1; font-size: 14px; background: #1d1214;
+        overflow-wrap: anywhere;
+      }
+      .error-box b { color: var(--bad); }
+      .controls { margin-top: 20px; display: grid; gap: 10px; }
+      footer { margin-top: 28px; color: var(--faint); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Narc (2002) 4K direct file speed</h1>
+      <p class="lede">
+        Downloads <strong>raw Original file bytes</strong> straight from
+        <strong>plex.west.d-crypt.io</strong> to this device and discards them.
+        No transcoding, no playback, no proxy — the speed below is the speed
+        this device actually gets for that file, on this connection, right now.
+      </p>
+
+      <div class="need">
+        <div class="num">93.8 <small>Mbps</small></div>
+        <p>Average bitrate of the 4K remux. Playback needs at least this sustained — and peaks run higher, so headroom matters. Four 200&nbsp;MB samples are taken at 0%, 25%, 50% and 75% through the file.</p>
+      </div>
+
+      <button id="start" class="primary" type="button">Start direct test</button>
+      <p class="data-note">Uses up to 800&nbsp;MB of data. You’ll sign in on plex.tv first — your password never touches this page; the token it returns stays in this page’s memory and goes only to plex.tv and your server.</p>
+
+      <section id="auth" class="panel" hidden aria-live="polite">
+        <h2>Sign in with Plex</h2>
+        <p>Regular Plex login, on plex.tv itself (same account that owns the server). Sign in there, then come back to this tab — the test starts on its own.</p>
+        <a id="auth-link" class="link-btn" href="https://app.plex.tv/auth" target="_blank" rel="noopener" hidden>Sign in on plex.tv</a>
+        <p id="auth-status" class="status"><span class="dot"></span>Getting a sign-in link from plex.tv…</p>
+        <p class="fallback">If the sign-in tab doesn’t open, tap the button again.<br />
+          Fallback code: <span id="pin-code" class="code">····</span></p>
+        <button id="cancel-auth" class="ghost" type="button">Cancel</button>
+      </section>
+
+      <section id="file" class="panel" hidden>
+        <h2 id="file-title">File</h2>
+        <dl class="file-grid" id="file-grid"></dl>
+      </section>
+
+      <div id="rows" class="rows" hidden></div>
+
+      <section id="verdict" class="verdict" hidden aria-live="polite">
+        <h2 id="verdict-title"></h2>
+        <p id="verdict-body"></p>
+      </section>
+
+      <div id="error" class="error-box" hidden role="alert"></div>
+
+      <div class="controls">
+        <button id="stop" class="ghost" type="button" hidden>Stop test</button>
+        <button id="again" class="primary" type="button" hidden>Run again</button>
+      </div>
+
+      <footer>
+        Each sample is a single HTTP Range request for the file’s own bytes,
+        timed from request to last byte. TTFB is time to first byte.
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var PINS_URL = "https://plex.tv/api/v2/pins";
+        var BASE = "https://plex.west.d-crypt.io:443";
+        var RATING_KEY = "192399";
+        var NEEDED_MBPS = 93.8;
+        var CHUNK = 200 * 1000 * 1000; // 200 MB per sample
+        var OFFSETS = [0, 25, 50, 75];
+
+        var els = {
+          start: document.getElementById("start"),
+          auth: document.getElementById("auth"),
+          authLink: document.getElementById("auth-link"),
+          pinCode: document.getElementById("pin-code"),
+          authStatus: document.getElementById("auth-status"),
+          cancelAuth: document.getElementById("cancel-auth"),
+          file: document.getElementById("file"),
+          fileTitle: document.getElementById("file-title"),
+          fileGrid: document.getElementById("file-grid"),
+          rows: document.getElementById("rows"),
+          verdict: document.getElementById("verdict"),
+          verdictTitle: document.getElementById("verdict-title"),
+          verdictBody: document.getElementById("verdict-body"),
+          error: document.getElementById("error"),
+          stop: document.getElementById("stop"),
+          again: document.getElementById("again")
+        };
+
+        var clientId = null;
+        var token = null;
+        var cancelled = false;
+        var activeController = null;
+        var running = false;
+
+        function newClientId() {
+          if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+          var s = "";
+          for (var i = 0; i < 32; i++) s += "0123456789abcdef"[Math.floor(Math.random() * 16)];
+          return s;
+        }
+
+        function fmt(n, digits) {
+          return n.toLocaleString("en-US", {
+            minimumFractionDigits: digits,
+            maximumFractionDigits: digits
+          });
+        }
+
+        function showError(title, detail) {
+          els.error.hidden = false;
+          els.error.innerHTML = "";
+          var b = document.createElement("b");
+          b.textContent = title + " ";
+          els.error.appendChild(b);
+          els.error.appendChild(document.createTextNode(detail));
+        }
+
+        function clearError() { els.error.hidden = true; els.error.textContent = ""; }
+
+        // Plain-language description of a failed fetch. A TypeError from
+        // fetch means the browser never got a readable response: network
+        // failure, DNS/TLS failure, or the server not allowing this page
+        // (CORS) — the browser deliberately won't say which.
+        function describeFetchError(err, what) {
+          if (err && err.name === "AbortError") return what + " was stopped.";
+          if (err instanceof TypeError) {
+            return what + " never got a readable response. That means the " +
+              "connection failed, or the server didn’t allow this page to read " +
+              "it (CORS) — browsers don’t say which. Check this device can " +
+              "reach the server, then try again. (" + err.message + ")";
+          }
+          return what + " failed: " + (err && err.message ? err.message : String(err));
+        }
+
+        function sleep(ms) {
+          return new Promise(function (resolve) {
+            var waited = 0;
+            var tick = function () {
+              if (cancelled || waited >= ms) return resolve();
+              waited += 200;
+              setTimeout(tick, 200);
+            };
+            tick();
+          });
+        }
+
+        function plexHeaders(extra) {
+          var h = {
+            "Accept": "application/json",
+            "X-Plex-Product": "Muse Speedtest",
+            "X-Plex-Client-Identifier": clientId
+          };
+          if (extra) for (var k in extra) h[k] = extra[k];
+          return h;
+        }
+
+        // ---- Step 1: regular Plex login (OAuth) -------------------------
+        // A strong PIN backs the OAuth flow: the user signs in on
+        // app.plex.tv itself, so their password never touches this page,
+        // and this page polls the PIN until plex.tv hands back a token.
+        // The sign-in opens in a new tab so this page keeps polling.
+        function requestPin() {
+          return fetch(PINS_URL + "?strong=true", { method: "POST", headers: plexHeaders() })
+            .then(function (resp) {
+              if (!resp.ok) throw new Error("plex.tv refused the sign-in request (HTTP " + resp.status + ").");
+              return resp.json();
+            });
+        }
+
+        function authUrl(pin) {
+          var url = "https://app.plex.tv/auth#?clientID=" + encodeURIComponent(clientId) +
+            "&code=" + encodeURIComponent(pin.code) +
+            "&context%5Bdevice%5D%5Bproduct%5D=" + encodeURIComponent("Muse Speedtest");
+          if (/^https?:$/.test(window.location.protocol)) {
+            url += "&forwardUrl=" + encodeURIComponent(window.location.href.split("#")[0]);
+          }
+          return url;
+        }
+
+        function pollForToken(pin) {
+          var expiry = pin.expiresAt ? Date.parse(pin.expiresAt) : Date.now() + 15 * 60 * 1000;
+          var url = PINS_URL + "/" + encodeURIComponent(pin.id) +
+                    "?code=" + encodeURIComponent(pin.code);
+
+          function attempt() {
+            if (cancelled) throw new Error("Sign-in cancelled.");
+            var left = expiry - Date.now();
+            if (left <= 0) throw new Error("That code expired before it was approved. Start again for a fresh code.");
+            var mins = Math.floor(left / 60000);
+            var secs = Math.floor((left % 60000) / 1000);
+            els.authStatus.innerHTML = '<span class="dot"></span>Waiting for sign-in… link expires in ' +
+              mins + ":" + (secs < 10 ? "0" : "") + secs;
+
+            return fetch(url, { headers: plexHeaders() })
+              .then(function (resp) {
+                if (resp.status === 404) throw new Error("That code is no longer valid (expired or already used). Start again for a fresh code.");
+                if (!resp.ok) throw new Error("plex.tv answered HTTP " + resp.status + " while checking the code.");
+                return resp.json();
+              })
+              .then(function (data) {
+                if (data && data.authToken) return data.authToken;
+                return sleep(3000).then(attempt);
+              }, function (err) {
+                // A network blip while polling shouldn't kill the sign-in;
+                // keep polling until the code expires.
+                if (err instanceof TypeError && !cancelled) return sleep(3000).then(attempt);
+                throw err;
+              });
+          }
+          return attempt();
+        }
+
+        // ---- Step 2: locate the 4K file ---------------------------------
+        function fetchFileInfo() {
+          var url = BASE + "/library/metadata/" + RATING_KEY;
+          return fetch(url, { headers: plexHeaders({ "X-Plex-Token": token }) })
+            .then(function (resp) {
+              if (resp.status === 401 || resp.status === 403) {
+                throw new Error("Your server rejected the sign-in token (HTTP " + resp.status + "). The approved account may not have access to this server.");
+              }
+              if (!resp.ok) throw new Error("Your server answered HTTP " + resp.status + " for the Narc metadata.");
+              return resp.json();
+            })
+            .then(function (json) {
+              var container = json && json.MediaContainer;
+              var meta = container && container.Metadata && container.Metadata[0];
+              if (!meta || !meta.Media || !meta.Media.length) {
+                throw new Error("The server returned no media for item " + RATING_KEY + ". The file may have been moved or re-matched since this test was set up.");
+              }
+              var media = meta.Media.slice().sort(function (a, b) {
+                return (b.bitrate || 0) - (a.bitrate || 0);
+              })[0];
+              var parts = (media.Part || []).slice().sort(function (a, b) {
+                return (b.size || 0) - (a.size || 0);
+              });
+              var part = parts[0];
+              if (!part || !part.key || !part.size) {
+                throw new Error("The highest-bitrate version has no downloadable file part on the server.");
+              }
+              return { meta: meta, media: media, part: part };
+            });
+        }
+
+        function renderFileInfo(info) {
+          var meta = info.meta, media = info.media, part = info.part;
+          els.fileTitle.textContent =
+            (meta.title || "Narc") + (meta.year ? " (" + meta.year + ")" : "") + " — file on server";
+          var rows = [
+            ["Size", fmt(part.size / 1e9, 2) + " GB"],
+            ["Bitrate", media.bitrate ? fmt(media.bitrate / 1000, 1) + " Mbps" : "—"],
+            ["Video", [media.width && media.height ? media.width + "×" + media.height : null,
+                       media.videoCodec ? String(media.videoCodec).toUpperCase() : null]
+                       .filter(Boolean).join(" ") || "—"],
+            ["Container", media.container ? String(media.container).toUpperCase() : "—"]
+          ];
+          els.fileGrid.innerHTML = "";
+          rows.forEach(function (r) {
+            var div = document.createElement("div");
+            var dt = document.createElement("dt"); dt.textContent = r[0];
+            var dd = document.createElement("dd"); dd.textContent = r[1];
+            div.appendChild(dt); div.appendChild(dd);
+            els.fileGrid.appendChild(div);
+          });
+          els.file.hidden = false;
+        }
+
+        // ---- Step 3: range samples --------------------------------------
+        function buildRows(size) {
+          els.rows.innerHTML = "";
+          return OFFSETS.map(function (pct) {
+            var off = Math.floor(size * pct / 100);
+            var row = document.createElement("div");
+            row.className = "row";
+            row.innerHTML =
+              '<div class="row-head">' +
+                '<div class="where">' + pct + '% <span>· byte ' + fmt(off / 1e9, 2) + ' GB</span></div>' +
+                '<div class="mbps">— <small>Mbps</small></div>' +
+              '</div>' +
+              '<div class="bar"><i></i></div>' +
+              '<div class="row-meta">' +
+                '<span class="m-state">Waiting</span>' +
+                '<span class="m-mb"></span>' +
+                '<span class="m-sec"></span>' +
+                '<span class="m-ttfb"></span>' +
+                '<span class="chip" hidden></span>' +
+              '</div>';
+            els.rows.appendChild(row);
+            return {
+              pct: pct, off: off, el: row,
+              mbpsEl: row.querySelector(".mbps"),
+              barEl: row.querySelector(".bar i"),
+              stateEl: row.querySelector(".m-state"),
+              mbEl: row.querySelector(".m-mb"),
+              secEl: row.querySelector(".m-sec"),
+              ttfbEl: row.querySelector(".m-ttfb"),
+              chipEl: row.querySelector(".chip")
+            };
+          });
+        }
+
+        function runSample(row, partKey, size) {
+          var end = Math.min(size - 1, row.off + CHUNK - 1);
+          var target = end - row.off + 1;
+          var url = BASE + (partKey.charAt(0) === "/" ? partKey : "/" + partKey);
+          var started = performance.now();
+          var firstByteAt = null;
+          var received = 0;
+          var lastPaint = 0;
+
+          row.stateEl.textContent = "Downloading…";
+          activeController = ("AbortController" in window) ? new AbortController() : null;
+
+          function paint(force) {
+            var now = performance.now();
+            if (!force && now - lastPaint < 200) return;
+            lastPaint = now;
+            var secs = (now - started) / 1000;
+            row.barEl.style.width = Math.min(100, received / target * 100) + "%";
+            row.mbEl.innerHTML = "<b>" + fmt(received / 1e6, 1) + "</b> / " + fmt(target / 1e6, 0) + " MB";
+            row.secEl.innerHTML = "<b>" + fmt(secs, 1) + "</b> s";
+            if (secs > 0.2 && received > 0) {
+              row.mbpsEl.innerHTML = fmt(received * 8 / secs / 1e6, 1) + " <small>Mbps</small>";
+            }
+            if (firstByteAt !== null) {
+              row.ttfbEl.innerHTML = "TTFB <b>" + fmt((firstByteAt - started) / 1000, 2) + "</b> s";
+            }
+          }
+
+          return fetch(url, {
+            headers: plexHeaders({
+              "Accept": "*/*",
+              "X-Plex-Token": token,
+              "Range": "bytes=" + row.off + "-" + end
+            }),
+            signal: activeController ? activeController.signal : undefined
+          }).then(function (resp) {
+            if (resp.status !== 206 && resp.status !== 200) {
+              throw new Error("Server answered HTTP " + resp.status + " for the " + row.pct + "% sample" +
+                (resp.status === 401 || resp.status === 403 ? " — the token was rejected for file access." : "."));
+            }
+            if (!resp.body || !resp.body.getReader) {
+              // No streaming support: fall back to a whole-body read.
+              return resp.arrayBuffer().then(function (buf) {
+                firstByteAt = performance.now();
+                received = Math.min(buf.byteLength, target);
+                paint(true);
+              });
+            }
+            var reader = resp.body.getReader();
+            function pump() {
+              return reader.read().then(function (chunk) {
+                if (chunk.done) return;
+                if (firstByteAt === null) firstByteAt = performance.now();
+                received += chunk.value.byteLength;
+                if (received >= target) {
+                  received = target;
+                  paint(true);
+                  return reader.cancel().catch(function () {});
+                }
+                paint(false);
+                return pump();
+              });
+            }
+            return pump();
+          }).then(function () {
+            var secs = (performance.now() - started) / 1000;
+            var mbps = received * 8 / secs / 1e6;
+            row.el.classList.add("done");
+            row.stateEl.textContent = "Done";
+            paint(true);
+            row.mbpsEl.innerHTML = fmt(mbps, 1) + " <small>Mbps</small>";
+            row.mbEl.innerHTML = "<b>" + fmt(received / 1e6, 1) + "</b> MB";
+            row.secEl.innerHTML = "<b>" + fmt(secs, 2) + "</b> s";
+            if (firstByteAt !== null) {
+              row.ttfbEl.innerHTML = "TTFB <b>" + fmt((firstByteAt - started) / 1000, 2) + "</b> s";
+            }
+            var pass = mbps >= NEEDED_MBPS;
+            row.chipEl.hidden = false;
+            row.chipEl.className = "chip " + (pass ? "pass" : "fail");
+            row.chipEl.textContent = pass ? "≥ 93.8 needed" : "below 93.8 needed";
+            return { pct: row.pct, mbps: mbps, mb: received / 1e6, secs: secs,
+                     ttfb: firstByteAt !== null ? (firstByteAt - started) / 1000 : null };
+          });
+        }
+
+        function renderVerdict(results) {
+          if (!results.length) return;
+          var slowest = results.reduce(function (a, b) { return b.mbps < a.mbps ? b : a; });
+          var fastest = results.reduce(function (a, b) { return b.mbps > a.mbps ? b : a; });
+          els.verdict.hidden = false;
+          if (slowest.mbps >= NEEDED_MBPS) {
+            els.verdict.className = "verdict good";
+            els.verdictTitle.textContent = "This device can pull the 4K file directly";
+            els.verdictBody.textContent =
+              "Slowest sample " + fmt(slowest.mbps, 1) + " Mbps (" + slowest.pct + "%), fastest " +
+              fmt(fastest.mbps, 1) + " Mbps — every sample cleared the file’s 93.8 Mbps average" +
+              (slowest.mbps < 120
+                ? ", but headroom over the average is thin and peaks run higher, so busy scenes could still dip."
+                : " with " + fmt(slowest.mbps / NEEDED_MBPS, 1) + "× headroom even on the slowest sample.");
+          } else {
+            els.verdict.className = "verdict bad";
+            els.verdictTitle.textContent = "Below what this file needs on this connection";
+            els.verdictBody.textContent =
+              "Slowest sample " + fmt(slowest.mbps, 1) + " Mbps (" + slowest.pct + "%), fastest " +
+              fmt(fastest.mbps, 1) + " Mbps, against 93.8 Mbps average needed. " +
+              "Direct play of the 4K remux will buffer here unless the path improves; " +
+              "the 1080p remux (~39 Mbps) is the realistic ceiling at these speeds.";
+          }
+        }
+
+        // ---- Orchestration ----------------------------------------------
+        function setRunning(on) {
+          running = on;
+          els.start.disabled = on;
+          els.start.hidden = on;
+          els.stop.hidden = !on;
+          if (on) els.again.hidden = true;
+        }
+
+        function finish() {
+          setRunning(false);
+          els.start.hidden = true;
+          els.auth.hidden = true;
+          els.stop.hidden = true;
+          els.again.hidden = false;
+        }
+
+        function run() {
+          if (running) return;
+          cancelled = false;
+          token = null;
+          clientId = newClientId();
+          clearError();
+          els.verdict.hidden = true;
+          els.file.hidden = true;
+          els.rows.hidden = true;
+          els.rows.innerHTML = "";
+          els.pinCode.textContent = "····";
+          els.authLink.hidden = true;
+          els.authStatus.innerHTML = '<span class="dot"></span>Getting a sign-in link from plex.tv…';
+          els.auth.hidden = false;
+          setRunning(true);
+
+          requestPin()
+            .then(function (pin) {
+              if (!pin || !pin.id || !pin.code) throw new Error("plex.tv returned an unexpected sign-in response (no code).");
+              els.pinCode.textContent = String(pin.code);
+              els.authLink.href = authUrl(pin);
+              els.authLink.hidden = false;
+              return pollForToken(pin);
+            })
+            .then(function (authToken) {
+              token = authToken;
+              els.auth.hidden = true;
+              return fetchFileInfo();
+            })
+            .then(function (info) {
+              renderFileInfo(info);
+              var size = Number(info.part.size);
+              var rows = buildRows(size);
+              els.rows.hidden = false;
+              var results = [];
+              var chain = Promise.resolve();
+              rows.forEach(function (row) {
+                chain = chain.then(function () {
+                  if (cancelled) {
+                    row.stateEl.textContent = "Skipped";
+                    return;
+                  }
+                  return runSample(row, info.part.key, size)
+                    .then(function (r) { results.push(r); })
+                    .catch(function (err) {
+                      row.el.classList.add("failed");
+                      row.stateEl.textContent = cancelled ? "Stopped" : "Failed";
+                      var p = document.createElement("p");
+                      p.className = "row-error";
+                      p.textContent = describeFetchError(err, "The " + row.pct + "% sample");
+                      row.el.appendChild(p);
+                      // A blocked/unreachable connection will fail every
+                      // sample the same way; don't burn 600 MB proving it.
+                      if (err instanceof TypeError) cancelled = true;
+                    });
+                });
+              });
+              return chain.then(function () { renderVerdict(results); });
+            })
+            .catch(function (err) {
+              if (!cancelled) {
+                showError("Test didn’t complete.",
+                  err instanceof TypeError
+                    ? describeFetchError(err, "The request")
+                    : (err && err.message ? err.message : String(err)));
+              }
+            })
+            .then(finish, finish);
+        }
+
+        els.start.addEventListener("click", run);
+        els.again.addEventListener("click", run);
+        els.cancelAuth.addEventListener("click", function () {
+          cancelled = true;
+          els.auth.hidden = true;
+          finish();
+        });
+        els.stop.addEventListener("click", function () {
+          cancelled = true;
+          if (activeController) activeController.abort();
+          els.auth.hidden = true;
+        });
+      })();
+    </script>
+  </body>
+</html>
