@@ -294,9 +294,6 @@
           var url = "https://app.plex.tv/auth#?clientID=" + encodeURIComponent(clientId) +
             "&code=" + encodeURIComponent(pin.code) +
             "&context%5Bdevice%5D%5Bproduct%5D=" + encodeURIComponent("Muse Speedtest");
-          if (/^https?:$/.test(window.location.protocol)) {
-            url += "&forwardUrl=" + encodeURIComponent(window.location.href.split("#")[0]);
-          }
           return url;
         }
 
