@@ -331,6 +331,34 @@
         }
 
         // ---- Step 2: locate the 4K file ---------------------------------
+        function resolveServer() {
+          // Shared users: the plex.tv account token is NOT valid on someone
+          // else's server. Must exchange via resources for the server's
+          // own accessToken + connection URI. Owner token works either way.
+          return fetch("https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1",
+              { headers: plexHeaders({ "X-Plex-Token": token }) })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (list) {
+              if (!list) return;
+              var srv = list.filter(function (x) {
+                return x.provides && x.provides.indexOf("server") >= 0 &&
+                  (x.name === "Let's Watch" || (x.connections || []).some(function (c) {
+                    return c.uri && c.uri.indexOf("plex.west.d-crypt.io") >= 0;
+                  }));
+              })[0];
+              if (!srv) throw new Error("This Plex account has no access to the Let's Watch server. Ask the owner to share it with you.");
+              if (srv.accessToken) token = srv.accessToken;
+              var conns = (srv.connections || []).filter(function (c) { return !c.local && !c.relay; });
+              var west = conns.filter(function (c) { return c.uri.indexOf("plex.west.d-crypt.io") >= 0; })[0];
+              if (west) BASE = west.uri.replace(/\/$/, "");
+              else if (conns[0]) BASE = conns[0].uri.replace(/\/$/, "");
+            })
+            .catch(function (e) {
+              if (e && /no access/.test(e.message)) throw e;
+              // resources lookup failed: fall through with owner-style token
+            });
+        }
+
         function fetchFileInfo() {
           var url = BASE + "/library/metadata/" + RATING_KEY;
           return fetch(url, { headers: plexHeaders({ "X-Plex-Token": token }) })
@@ -572,7 +600,7 @@
             .then(function (authToken) {
               token = authToken;
               els.auth.hidden = true;
-              return fetchFileInfo();
+              return resolveServer().then(fetchFileInfo);
             })
             .then(function (info) {
               renderFileInfo(info);
